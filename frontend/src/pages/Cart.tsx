@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { cartTotal, clearCart, loadCart } from '../cart';
-import { createOrder, formatPrice, loginAsGuest } from '../api';
+import { createOrder, formatPrice } from '../api';
 import type { CartItem } from '../types';
 
 const Cart = () => {
@@ -29,14 +29,14 @@ const Cart = () => {
         setError(null);
         setSubmitting(true);
         try {
-            await loginAsGuest();
             const order = await createOrder(
                 name.trim(),
                 phone.trim(),
                 items.map(i => ({ product: { id: i.productId }, count: i.quantity }))
             );
             handleClear();
-            navigate(`/orderConfirm/${order.id}`);
+            // fix/02: the confirmation URL carries the order's access token
+            navigate(`/orderConfirm/${order.id}?t=${order.token}`);
         } catch (err) {
             setError(err instanceof Error ? err.message : 'Failed to submit order');
             setSubmitting(false);

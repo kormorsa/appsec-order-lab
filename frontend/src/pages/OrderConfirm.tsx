@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { getOrderItems } from '../api';
 import type { OrderItem } from '../types';
 
@@ -13,17 +13,24 @@ const productLabel = (item: OrderItem): string => {
 
 const OrderConfirm = () => {
     const { orderId } = useParams<{ orderId: string }>();
+    const [searchParams] = useSearchParams();
+    const token = searchParams.get('t') ?? '';
     const [items, setItems] = useState<OrderItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
         if (!orderId) return;
-        getOrderItems(orderId)
+        if (!token) {
+            setError('Missing order access token.');
+            setLoading(false);
+            return;
+        }
+        getOrderItems(orderId, token)
             .then(setItems)
             .catch(err => setError(err instanceof Error ? err.message : 'Failed to load order'))
             .finally(() => setLoading(false));
-    }, [orderId]);
+    }, [orderId, token]);
 
     return (
         <div className="container page">

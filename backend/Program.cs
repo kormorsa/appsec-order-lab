@@ -46,15 +46,23 @@ using var scope = app.Services.CreateScope();
 var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 await ctx.Database.EnsureCreatedAsync();
 
-//add two default admin users
-await app.EnsureCmsUser("sadmin@cms.com", "Admin1!", [Roles.Sa]).Ok();
-await app.EnsureCmsUser("admin@cms.com", "Admin1!", [Roles.Admin]).Ok();
+// ---------------------------------------------------------------------------
+// fix/03 — seed credentials come from configuration, never from source code.
+// The app refuses to boot without them: fail closed, not open.
+// ---------------------------------------------------------------------------
+var saPassword = builder.Configuration["SEED_SA_PASSWORD"]
+    ?? throw new InvalidOperationException("SEED_SA_PASSWORD must be set (environment variable) on first run.");
+var adminPassword = builder.Configuration["SEED_ADMIN_PASSWORD"]
+    ?? throw new InvalidOperationException("SEED_ADMIN_PASSWORD must be set (environment variable) on first run.");
 
-//use cms' CRUD 
+await app.EnsureCmsUser("sadmin@cms.com", saPassword, [Roles.Sa]).Ok();
+await app.EnsureCmsUser("admin@cms.com", adminPassword, [Roles.Admin]).Ok();
+
+//use cms' CRUD
 await app.UseCmsAsync();
 app.UseCors("AllowFrontend");
 
-app.MapWhen(context => 
+app.MapWhen(context =>
         !context.Request.Path.StartsWithSegments("/_content") &&
         !context.Request.Path.StartsWithSegments("/api"),
     subApp =>
@@ -65,6 +73,6 @@ app.MapWhen(context =>
             endpoints.MapFallbackToFile("/", $"index.html");
             endpoints.MapFallbackToFile("/{*path:nonfile}", $"index.html");
         });
-    }); 
+    });
 
 app.Run();

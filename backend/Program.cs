@@ -50,11 +50,39 @@ await ctx.Database.EnsureCreatedAsync();
 await app.EnsureCmsUser("sadmin@cms.com", "Admin1!", [Roles.Sa]).Ok();
 await app.EnsureCmsUser("admin@cms.com", "Admin1!", [Roles.Admin]).Ok();
 
-//use cms' CRUD 
+//use cms' CRUD
 await app.UseCmsAsync();
 app.UseCors("AllowFrontend");
 
-app.MapWhen(context => 
+// ---------------------------------------------------------------------------
+// fix/01 — anonymous order endpoint.
+// The browser posts a bare order; the CMS write credentials live only in
+// server-side configuration, so nothing sensitive ships in the JS bundle.
+// ---------------------------------------------------------------------------
+app.MapPost("/api/orders", async (HttpRequest req) =>
+{
+    var order = await req.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+    if (!order.TryGetProperty("name", out var nameEl) || string.IsNullOrWhiteSpace(nameEl.GetString()) ||
+        !order.TryGetProperty("phone", out var phoneEl) || string.IsNullOrWhiteSpace(phoneEl.GetString()) ||
+        !order.TryGetProperty("items", out var itemsEl) || itemsEl.GetArrayLength() == 0)
+        return Results.BadRequest("name, phone and items are required");
+
+    var svcUser = builder.Configuration["CMS_SERVICE_USER"]
+        ?? throw new InvalidOperationException("CMS_SERVICE_USER is not configured");
+    var svcPass = builder.Configuration["CMS_SERVICE_PASSWORD"]
+        ?? throw new InvalidOperationException("CMS_SERVICE_PASSWORD is not configured");
+
+    // The default handler keeps cookies, so the login session flows into the insert.
+    using var http = new HttpClient { BaseAddress = new Uri("http://localhost:8080") };
+    var login = await http.PostAsJsonAsync("/api/login", new { usernameOrEmail = svcUser, password = svcPass });
+    login.EnsureSuccessStatusCode();
+
+    var res = await http.PostAsJsonAsync("/api/entities/order/insert", order);
+    if (!res.IsSuccessStatusCode) return Results.StatusCode(502);
+    return Results.Content(await res.Content.ReadAsStringAsync(), "application/json");
+});
+
+app.MapWhen(context =>
         !context.Request.Path.StartsWithSegments("/_content") &&
         !context.Request.Path.StartsWithSegments("/api"),
     subApp =>
@@ -65,6 +93,6 @@ app.MapWhen(context =>
             endpoints.MapFallbackToFile("/", $"index.html");
             endpoints.MapFallbackToFile("/{*path:nonfile}", $"index.html");
         });
-    }); 
+    });
 
 app.Run();

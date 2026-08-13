@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { cartTotal, clearCart, loadCart } from '../cart';
-import { createOrder, formatPrice, loginAsGuest } from '../api';
+import { createOrder, formatPrice } from '../api';
 import type { CartItem } from '../types';
 
 const Cart = () => {
@@ -29,7 +29,7 @@ const Cart = () => {
         setError(null);
         setSubmitting(true);
         try {
-            await loginAsGuest();
+            // fix/01: no guest login here — the server holds the credentials
             const order = await createOrder(
                 name.trim(),
                 phone.trim(),

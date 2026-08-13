@@ -16,25 +16,20 @@ export const getProducts = () => request<Product[]>('/api/queries/products');
 export const getProductById = async (id: number): Promise<Product | null> =>
     (await getProducts()).find(p => p.id === id) ?? null;
 
-export function loginAsGuest() {
-    return request<unknown>('/api/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ usernameOrEmail: '__guest_', password: 'guest1!' }),
-    });
-}
-
 export interface NewOrderItem {
     product: { id: number };
     count: number;
 }
 
+/**
+ * fix/01 — anonymous order endpoint.
+ * No guest login in the browser: the CMS write credentials live only on the
+ * server (see backend/Program.cs → POST /api/orders).
+ */
 export function createOrder(name: string, phone: string, items: NewOrderItem[]) {
-    return request<{ id: number }>('/api/entities/order/insert', {
+    return request<{ id: number }>('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
         body: JSON.stringify({ name, phone, items }),
     });
 }
